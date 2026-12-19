@@ -114,12 +114,13 @@ public sealed class OtherScreens : IDisposable
     private void Redraw()
     {
         var model = TrayIconModel.From(_status);
-        if (_icons.Count > 0)
+        // Each second screen may have its own scaling: draw the icon at that screen's own size.
+        foreach (var group in _icons.GroupBy(i => i.IsVisible ? i.IconSizePx : _iconSize))
         {
-            var pixels = IconRenderer.RenderBgra(model, _theme, _iconSize);
-            foreach (var i in _icons)
+            var pixels = IconRenderer.RenderBgra(model, _theme, group.Key);
+            foreach (var i in group)
             {
-                i.SetIcon(pixels, _iconSize);
+                i.SetIcon(pixels, group.Key);
                 if (i.IsVisible) i.RaiseToTop();
             }
         }

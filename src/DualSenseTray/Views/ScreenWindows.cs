@@ -13,10 +13,10 @@ namespace DualSenseTray.Views;
 /// <summary>Shared by the second-taskbar icon and the floating pill: physical-pixel placement, staying on top, mouse events.</summary>
 public abstract class ScreenSurfaceWindow : PopupWindow
 {
-    [StructLayout(LayoutKind.Sequential)] private struct POINT { public int X, Y; }
-    [DllImport("user32.dll")] private static extern IntPtr MonitorFromPoint(POINT pt, uint flags);
-    [DllImport("shcore.dll")] private static extern int GetDpiForMonitor(IntPtr monitor, int type, out uint dpiX, out uint dpiY);
     [DllImport("user32.dll")] private static extern bool SetWindowPos(IntPtr hwnd, IntPtr after, int x, int y, int cx, int cy, uint flags);
+    [DllImport("user32.dll")] private static extern bool GetWindowRect(IntPtr hwnd, out RECT rect);
+    [DllImport("user32.dll")] private static extern uint GetDpiForWindow(IntPtr hwnd);
+    [StructLayout(LayoutKind.Sequential)] private struct RECT { public int Left, Top, Right, Bottom; }
     private static readonly IntPtr HWND_TOPMOST = new(-1);
     private const uint SWP_NOSIZE = 0x1, SWP_NOMOVE = 0x2, SWP_NOACTIVATE = 0x10;
 
@@ -47,32 +47,32 @@ public abstract class ScreenSurfaceWindow : PopupWindow
     {
         get
         {
-            double s = Scale;
-            return new RectD(Left * s, Top * s, ActualWidth * s, ActualHeight * s);
+            GetWindowRect(Hwnd, out var r);
+            return new RectD(r.Left, r.Top, r.Right - r.Left, r.Bottom - r.Top);
         }
     }
 
-    /// <summary>Physical pixels per DIP for the monitor at a physical point (1.0 at 100% scaling).</summary>
-    protected static double ScaleAt(double x, double y)
-    {
-        IntPtr m = MonitorFromPoint(new POINT { X = (int)x + 1, Y = (int)y + 1 }, 2);
-        return GetDpiForMonitor(m, 0, out uint dpi, out _) == 0 && dpi > 0 ? dpi / 96.0 : 1.0;
-    }
+    protected IntPtr Hwnd => new WindowInteropHelper(this).EnsureHandle();
 
-    protected double Scale => ScaleAt(Left * 1.0, Top * 1.0);
+    /// <summary>Physical pixels per DIP where this window is now (1.0 at 100% scaling).</summary>
+    protected double WindowScale => GetDpiForWindow(Hwnd) is var dpi and > 0 ? dpi / 96.0 : 1.0;
 
-    protected void MoveToPhysical(double x, double y)
+    /// <summary>
+    /// Places (and optionally sizes) the window in physical pixels via Windows itself, so it lands exactly right on
+    /// any screen whatever its scaling; WPF then follows along.
+    /// </summary>
+    protected void PlacePhysical(double x, double y, double? width = null, double? height = null)
     {
-        double s = ScaleAt(x, y);
-        Left = x / s;
-        Top = y / s;
+        if (!IsVisible) Show();
+        uint flags = SWP_NOACTIVATE | (width is null ? SWP_NOSIZE : 0);
+        SetWindowPos(Hwnd, HWND_TOPMOST, (int)Math.Round(x), (int)Math.Round(y),
+            (int)Math.Round(width ?? 0), (int)Math.Round(height ?? 0), flags);
     }
 
     /// <summary>Back above the taskbar: clicking a taskbar raises it over other always-on-top windows.</summary>
     public void RaiseToTop()
     {
-        IntPtr hwnd = new WindowInteropHelper(this).Handle;
-        if (hwnd != IntPtr.Zero) SetWindowPos(hwnd, HWND_TOPMOST, 0, 0, 0, 0, SWP_NOMOVE | SWP_NOSIZE | SWP_NOACTIVATE);
+        if (IsVisible) SetWindowPos(Hwnd, HWND_TOPMOST, 0, 0, 0, 0, SWP_NOMOVE | SWP_NOSIZE | SWP_NOACTIVATE);
     }
 }
 
@@ -94,20 +94,18 @@ public sealed class TaskbarIconWindow : ScreenSurfaceWindow
         var bmp = BitmapSource.Create(sizePx, sizePx, 96, 96, PixelFormats.Bgra32, null, bgra, sizePx * 4);
         bmp.Freeze();
         _image.Source = bmp;
-        double s = Scale;
+        double s = WindowScale;
         _image.Width = sizePx / s;
         _image.Height = sizePx / s;
     }
 
-    public void ShowAt(RectD slot)
-    {
-        double s = ScaleAt(slot.Left, slot.Top);
-        Width = slot.Width / s;
-        Height = slot.Height / s;
-        MoveToPhysical(slot.Left, slot.Top);
-        if (!IsVisible) Show();
-        RaiseToTop();
-    }
+    public void ShowAt(RectD slot) => PlacePhysical(slot.Left, slot.Top, slot.Width, slot.Height);
+
+    [DllImport("user32.dll")] private static extern int GetSystemMetricsForDpi(int index, uint dpi);
+    [DllImport("user32.dll")] private static extern uint GetDpiForWindow(IntPtr hwnd);
+
+    /// <summary>The small-icon size for the screen this icon is on (16 at 100%, 24 at 150%).</summary>
+    public int IconSizePx => GetSystemMetricsForDpi(49 /* SM_CXSMICON */, GetDpiForWindow(Hwnd) is var d and > 0 ? d : 96);
 }
 
 /// <summary>The draggable floating battery pill. A press that moves 4 px or more is a drag; less is a click.</summary>
@@ -118,7 +116,7 @@ public sealed class FloatingBadgeWindow : ScreenSurfaceWindow
 
     private readonly FloatingBadgeView _view = new();
     private Point? _pressAt;
-    private double _pressLeft, _pressTop;
+    private RectD _pressBounds;
     private bool _dragging;
 
     /// <summary>The pill was dragged; its new top-left in physical pixels.</summary>
@@ -130,8 +128,7 @@ public sealed class FloatingBadgeWindow : ScreenSurfaceWindow
         MouseLeftButtonDown += (_, e) =>
         {
             _pressAt = PointToScreen(e.GetPosition(this));
-            _pressLeft = Left;
-            _pressTop = Top;
+            _pressBounds = PhysicalBounds;
             _dragging = false;
             CaptureMouse();
             e.Handled = true;
@@ -147,12 +144,7 @@ public sealed class FloatingBadgeWindow : ScreenSurfaceWindow
                 SuppressHover = true;
                 RaiseHoverClosed();
             }
-            if (_dragging)
-            {
-                double s = Scale;
-                Left = _pressLeft + dx / s;
-                Top = _pressTop + dy / s;
-            }
+            if (_dragging) PlacePhysical(_pressBounds.Left + dx, _pressBounds.Top + dy);
         };
         MouseLeftButtonUp += (_, e) =>
         {
@@ -176,23 +168,22 @@ public sealed class FloatingBadgeWindow : ScreenSurfaceWindow
     /// <summary>Places the pill's top-left at a physical point.</summary>
     public void ShowAt(double pillX, double pillY)
     {
-        double s = ScaleAt(pillX, pillY);
-        MoveToPhysical(pillX - ViewMargin * s, pillY - ViewMargin * s);
-        if (!IsVisible) Show();
-        RaiseToTop();
+        double s = WindowScale;
+        PlacePhysical(pillX - ViewMargin * s, pillY - ViewMargin * s);
     }
 
     /// <summary>Size of the pill itself in physical pixels (for default placement before it's first shown).</summary>
     public (double W, double H) PillSizePhysical()
     {
         _view.Measure(new Size(double.PositiveInfinity, double.PositiveInfinity));
-        double s = Scale;
+        double s = WindowScale;
         return ((_view.DesiredSize.Width - 2 * ViewMargin) * s, (_view.DesiredSize.Height - 2 * ViewMargin) * s);
     }
 
     private (double X, double Y) PillTopLeftPhysical()
     {
-        double s = Scale;
-        return ((Left + ViewMargin) * s, (Top + ViewMargin) * s);
+        var b = PhysicalBounds;
+        double s = WindowScale;
+        return (b.Left + ViewMargin * s, b.Top + ViewMargin * s);
     }
 }
