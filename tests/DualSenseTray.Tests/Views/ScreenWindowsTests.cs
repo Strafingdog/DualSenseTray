@@ -7,6 +7,7 @@ namespace DualSenseTray.Tests.Views;
 
 /// <summary>Needs the second screen with its taskbar (as on the author's PC).</summary>
 [Trait("Category", "Hardware")]
+[Collection("SecondScreen")]   // one UI Automation search at a time, as in the app
 public class ScreenWindowsTests
 {
     [StructLayout(LayoutKind.Sequential)] private struct RECT { public int L, T, R, B; }

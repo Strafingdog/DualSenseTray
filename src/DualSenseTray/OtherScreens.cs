@@ -22,7 +22,7 @@ public sealed class OtherScreens : IDisposable
     private readonly Action<double, double> _badgeMoved;
     private readonly Action<RectD, bool> _hover, _click;
     private readonly Action _unhover;
-    private readonly Action<int, int, bool> _menu;
+    private readonly Action<int, int> _menu;
     private readonly List<TaskbarIconWindow> _icons = new();
     private readonly DispatcherTimer _relayout, _pulseEnd;
     private FloatingBadgeWindow? _badge;
@@ -31,10 +31,10 @@ public sealed class OtherScreens : IDisposable
     private Theme _theme;
     private int _iconSize = 16;
     private DateTimeOffset? _warnedAt;
+    private bool _searching, _disposed;
 
-    /// <param name="menu">Right-click at (x, y); the bool says whether it came from the floating pill.</param>
     public OtherScreens(Func<AppSettings> settings, Action<double, double> badgeMoved, Action<RectD, bool> hover, Action unhover,
-        Action<RectD, bool> click, Action<int, int, bool> menu)
+        Action<RectD, bool> click, Action<int, int> menu)
     {
         _settings = settings;
         _badgeMoved = badgeMoved;
@@ -71,12 +71,32 @@ public sealed class OtherScreens : IDisposable
         Redraw();
     }
 
-    /// <summary>Find the second taskbars again and place (or hide) each surface per the settings.</summary>
+    /// <summary>
+    /// Find the second taskbars again and place (or hide) each surface per the settings. The UI Automation search runs
+    /// on a background thread (it's a cross-process query that can stall if Explorer is busy); results are applied here.
+    /// </summary>
     public void Relayout()
     {
         var set = _settings();
-        var bars = set.ShowOnSecondTaskbar || set.ShowFloatingBadge ? SecondaryTaskbars.Find() : Array.Empty<SecondaryTaskbar>();
+        bool needBars = set.ShowOnSecondTaskbar || (set.ShowFloatingBadge && set.FloatingBadgeX is null);
+        if (!needBars)
+        {
+            Apply(Array.Empty<SecondaryTaskbar>());
+            return;
+        }
+        if (_searching) return;
+        _searching = true;
+        var ui = Dispatcher.CurrentDispatcher;
+        Task.Run(SecondaryTaskbars.Find).ContinueWith(t => ui.BeginInvoke(() =>
+        {
+            _searching = false;
+            if (!_disposed) Apply(t.IsCompletedSuccessfully ? t.Result : Array.Empty<SecondaryTaskbar>());
+        }));
+    }
 
+    private void Apply(IReadOnlyList<SecondaryTaskbar> bars)
+    {
+        var set = _settings();
         IntPtr fullScreen = FullScreenMonitor();
         var slots = set.ShowOnSecondTaskbar
             ? bars.Select(b =>
@@ -84,7 +104,7 @@ public sealed class OtherScreens : IDisposable
                 IntPtr monitor = MonitorOf(b.Bounds);
                 if (monitor == fullScreen) return (RectD?)null;   // a full-screen game or video: the taskbar is hidden, so are we
                 double s = ScaleOf(monitor);
-                return SecondTaskbarPlacement.Slot(b.Bounds, b.Clock, b.AppButtons, slotWidth: 32 * s, gap: 8 * s);
+                return SecondTaskbarPlacement.Slot(b.Bounds, b.Clock, b.AppButtons, slotWidth: 32 * s, gap: 8 * s, monitor: MonitorRect(monitor));
             }).ToList()
             : new List<RectD?>();
         while (_icons.Count < slots.Count) _icons.Add(NewIcon());
@@ -92,18 +112,21 @@ public sealed class OtherScreens : IDisposable
         for (int i = 0; i < slots.Count; i++)
         {
             if (slots[i] is { } slot) _icons[i].ShowAt(slot);
-            else _icons[i].Hide();   // app buttons have reached that spot
+            else _icons[i].Hide();   // app buttons reached that spot, the bar is auto-hidden, or a full-screen window covers it
         }
 
         if (set.ShowFloatingBadge)
         {
             _badge ??= NewBadge();
-            var (w, h) = _badge.PillSizePhysical();
-            var (x, y) = set.FloatingBadgeX is { } sx && set.FloatingBadgeY is { } sy && BadgePlacement.IsVisible(sx, sy, w, h, WorkAreas())
-                ? (sx, sy)
-                : DefaultBadgeSpot(bars, w, h);
-            if (MonitorOf(new RectD(x, y, w, h)) == fullScreen) _badge.Hide();
-            else _badge.ShowAt(x, y);
+            if (!_badge.IsDragging)   // never yank it back mid-drag
+            {
+                var (w, h) = _badge.PillSizePhysical();
+                var (x, y) = set.FloatingBadgeX is { } sx && set.FloatingBadgeY is { } sy && BadgePlacement.IsVisible(sx, sy, w, h, WorkAreas())
+                    ? (sx, sy)
+                    : DefaultBadgeSpot(bars, w, h);
+                if (MonitorOf(new RectD(x, y, w, h)) == fullScreen) _badge.Hide();
+                else _badge.ShowAt(x, y);
+            }
         }
         else _badge?.Hide();
 
@@ -112,6 +135,7 @@ public sealed class OtherScreens : IDisposable
 
     public void Dispose()
     {
+        _disposed = true;
         _relayout.Stop();
         _pulseEnd.Stop();
         foreach (var i in _icons) i.Close();
@@ -123,19 +147,31 @@ public sealed class OtherScreens : IDisposable
     {
         HideOverFullScreen();
         var model = TrayIconModel.From(_status);
-        // Each second screen may have its own scaling: draw the icon at that screen's own size.
+        // Each second screen may have its own scaling: draw the icon at that screen's own size, and only when it changed.
         foreach (var group in _icons.GroupBy(i => i.IsVisible ? i.IconSizePx : _iconSize))
         {
-            var pixels = IconRenderer.RenderBgra(model, _theme, group.Key);
+            string key = $"{model}|{_theme}|{group.Key}";
+            byte[]? pixels = null;
             foreach (var i in group)
             {
-                i.SetIcon(pixels, group.Key);
+                if (i.DrawnKey != key)
+                {
+                    i.SetIcon(pixels ??= IconRenderer.RenderBgra(model, _theme, group.Key), group.Key);
+                    i.DrawnKey = key;
+                }
                 if (i.IsVisible) i.RaiseToTop();
             }
         }
         if (_badge is { IsVisible: true } badge)
         {
-            badge.Update(BadgeLook.From(_status), model, _theme, BadgeLook.IsPulsing(_warnedAt, DateTimeOffset.Now));
+            var look = BadgeLook.From(_status);
+            bool pulsing = BadgeLook.IsPulsing(_warnedAt, DateTimeOffset.Now);
+            string key = $"{look}|{model}|{_theme}|{pulsing}";
+            if (badge.DrawnKey != key)
+            {
+                badge.Update(look, model, _theme, pulsing);
+                badge.DrawnKey = key;
+            }
             badge.RaiseToTop();
         }
     }
@@ -160,7 +196,7 @@ public sealed class OtherScreens : IDisposable
         w.HoverOpened += () => _hover(w.PhysicalBounds, fromBadge);
         w.HoverClosed += _unhover;
         w.LeftClicked += () => _click(w.PhysicalBounds, fromBadge);
-        w.ContextMenuRequested += (x, y) => _menu(x, y, fromBadge);
+        w.ContextMenuRequested += (x, y) => _menu(x, y);
     }
 
     /// <summary>Above the first second taskbar's right end; with no second screen, above the main taskbar's right end.</summary>
@@ -202,6 +238,14 @@ public sealed class OtherScreens : IDisposable
     {
         var rc = new RECT { Left = (int)r.Left, Top = (int)r.Top, Right = (int)r.Right, Bottom = (int)r.Bottom };
         return MonitorFromRect(ref rc, 2);
+    }
+
+    private static RectD? MonitorRect(IntPtr monitor)
+    {
+        var info = new MONITORINFO { cbSize = Marshal.SizeOf<MONITORINFO>() };
+        if (!GetMonitorInfo(monitor, ref info)) return null;
+        var m = info.rcMonitor;
+        return new RectD(m.Left, m.Top, m.Right - m.Left, m.Bottom - m.Top);
     }
 
     private static double ScaleOf(IntPtr monitor) =>

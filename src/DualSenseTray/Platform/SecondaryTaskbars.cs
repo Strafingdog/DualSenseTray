@@ -23,6 +23,11 @@ public static class SecondaryTaskbars
         try
         {
             var found = new List<SecondaryTaskbar>();
+            // Fetch class name and bounds along with each element (one cross-process round trip, not three).
+            var cache = new CacheRequest();
+            cache.Add(AutomationElement.ClassNameProperty);
+            cache.Add(AutomationElement.BoundingRectangleProperty);
+            using var active = cache.Activate();
             var bars = AutomationElement.RootElement.FindAll(TreeScope.Children,
                 new PropertyCondition(AutomationElement.ClassNameProperty, TaskbarClass));
             foreach (AutomationElement bar in bars)
@@ -34,12 +39,12 @@ public static class SecondaryTaskbars
                     new PropertyCondition(AutomationElement.ClassNameProperty, AppButtonClass)));
                 foreach (AutomationElement part in parts)
                 {
-                    var r = ToRect(part.Current.BoundingRectangle);
+                    var r = ToRect(part.Cached.BoundingRectangle);
                     if (r.Width <= 0) continue;
-                    if (part.Current.ClassName == ClockClass) clock = r;
+                    if (part.Cached.ClassName == ClockClass) clock = r;
                     else buttons.Add(r);
                 }
-                found.Add(new SecondaryTaskbar(ToRect(bar.Current.BoundingRectangle), clock, buttons));
+                found.Add(new SecondaryTaskbar(ToRect(bar.Cached.BoundingRectangle), clock, buttons));
             }
             return found;
         }

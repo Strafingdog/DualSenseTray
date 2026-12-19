@@ -39,6 +39,20 @@ public abstract class ScreenSurfaceWindow : PopupWindow
 
     protected bool SuppressHover { get; set; }
 
+    /// <summary>What was last drawn, so an unchanged tick doesn't redraw.</summary>
+    public string? DrawnKey { get; set; }
+
+    [StructLayout(LayoutKind.Sequential)] private struct POINT { public int X, Y; }
+    [DllImport("user32.dll")] private static extern IntPtr MonitorFromPoint(POINT pt, uint flags);
+    [DllImport("shcore.dll")] private static extern int GetDpiForMonitor(IntPtr monitor, int type, out uint dpiX, out uint dpiY);
+
+    /// <summary>Physical pixels per DIP on the screen at a physical point (where a window is about to go).</summary>
+    protected static double ScaleAtPoint(double x, double y)
+    {
+        IntPtr m = MonitorFromPoint(new POINT { X = (int)x, Y = (int)y }, 2);
+        return GetDpiForMonitor(m, 0, out uint dpi, out _) == 0 && dpi > 0 ? dpi / 96.0 : 1.0;
+    }
+
     protected void RaiseLeftClicked() => LeftClicked?.Invoke();
     protected void RaiseHoverClosed() => HoverClosed?.Invoke();
 
@@ -126,6 +140,7 @@ public sealed class FloatingBadgeWindow : ScreenSurfaceWindow
     public FloatingBadgeWindow()
     {
         Content = _view;
+        LostMouseCapture += (_, _) => EndPress();   // e.g. another window grabbed the mouse mid-drag
         MouseLeftButtonDown += (_, e) =>
         {
             _pressAt = PointToScreen(e.GetPosition(this));
@@ -137,6 +152,7 @@ public sealed class FloatingBadgeWindow : ScreenSurfaceWindow
         MouseMove += (_, e) =>
         {
             if (_pressAt is not { } start) return;
+            if (e.LeftButton != MouseButtonState.Pressed) { EndPress(); return; }   // the release happened elsewhere
             var now = PointToScreen(e.GetPosition(this));
             double dx = now.X - start.X, dy = now.Y - start.Y;
             if (!_dragging && (Math.Abs(dx) >= DragThresholdPx || Math.Abs(dy) >= DragThresholdPx))
@@ -149,11 +165,10 @@ public sealed class FloatingBadgeWindow : ScreenSurfaceWindow
         };
         MouseLeftButtonUp += (_, e) =>
         {
+            bool pressed = _pressAt is not null, dragged = _dragging;
+            EndPress();
             ReleaseMouseCapture();
-            bool dragged = _dragging;
-            _pressAt = null;
-            _dragging = false;
-            SuppressHover = false;
+            if (!pressed) return;
             if (dragged)
             {
                 var pill = PillTopLeftPhysical();
@@ -164,12 +179,21 @@ public sealed class FloatingBadgeWindow : ScreenSurfaceWindow
         };
     }
 
+    public bool IsDragging => _dragging;
+
+    private void EndPress()
+    {
+        _pressAt = null;
+        _dragging = false;
+        SuppressHover = false;
+    }
+
     public void Update(BadgeLook look, TrayIconModel icon, Theme theme, bool pulsing) => _view.Show(look, icon, theme, pulsing);
 
     /// <summary>Places the pill's top-left at a physical point.</summary>
     public void ShowAt(double pillX, double pillY)
     {
-        double s = WindowScale;
+        double s = ScaleAtPoint(pillX + 1, pillY + 1);   // the target screen's scale, not wherever the window is now
         PlacePhysical(pillX - ViewMargin * s, pillY - ViewMargin * s);
     }
 

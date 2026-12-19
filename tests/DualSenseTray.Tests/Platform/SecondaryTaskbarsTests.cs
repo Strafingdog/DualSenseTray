@@ -4,6 +4,7 @@ namespace DualSenseTray.Tests.Platform;
 
 /// <summary>Needs a second screen with "show my taskbar on all displays" on (as on the author's PC).</summary>
 [Trait("Category", "Hardware")]
+[Collection("SecondScreen")]   // one UI Automation search at a time, as in the app
 public class SecondaryTaskbarsTests
 {
     [Fact]

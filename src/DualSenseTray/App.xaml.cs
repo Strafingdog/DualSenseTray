@@ -252,9 +252,7 @@ public partial class App : Application
     private void OpenPanel(RectD? anchor = null, bool floating = false) =>
         Panel.ShowAt(anchor ?? IconRect(), PanelModel.From(_status, PsAccessories.IsInstalled), _settings, TrayIconModel.From(_status), _theme, floating);
 
-    private void ShowMenu(int x, int y) => ShowMenu(x, y, false);
-
-    private void ShowMenu(int x, int y, bool fromBadge)
+    private void ShowMenu(int x, int y)
     {
         HideHover();
         switch (TrayMenu.Show(_host.Hwnd, x, y, PsAccessories.IsInstalled, _settings.StartWithWindows, offerHideBadge: _settings.ShowFloatingBadge))
@@ -286,9 +284,11 @@ public partial class App : Application
 
     private void ApplySettings(AppSettings settings)
     {
+        var before = _settings;
         _settings = settings;
         if (!_settingsStore.TrySave(settings)) AppLog.Write("could not save settings");
-        SetStartupEntry(settings.StartWithWindows);   // an explicit choice: always applied
+        if (before.StartWithWindows != settings.StartWithWindows)
+            SetStartupEntry(settings.StartWithWindows);   // an explicit choice: always applied (not on every pill drag)
         _otherScreens?.Relayout();
         if (PanelVisible) Panel.Refresh(PanelModel.From(_status, PsAccessories.IsInstalled), _settings, TrayIconModel.From(_status));
     }

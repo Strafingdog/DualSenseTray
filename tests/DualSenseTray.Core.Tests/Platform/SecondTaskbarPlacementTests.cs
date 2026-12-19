@@ -22,6 +22,18 @@ public class SecondTaskbarPlacementTests
         Assert.Null(SecondTaskbarPlacement.Slot(Taskbar, Clock, Buttons.Append(new RectD(-1420, 1005, 44, 48)).ToList()));
 
     [Fact]
+    public void AutoHiddenTaskbar_SlidOffScreen_Hides()
+    {
+        var monitor = new RectD(-3840, -580, 3840, 2160);                 // bottom at 1580
+        var hiddenBar = new RectD(-3840, 1576, 3840, 72);                  // slid down, mostly below the screen
+        Assert.Null(SecondTaskbarPlacement.Slot(hiddenBar, null, Array.Empty<RectD>(), monitor: monitor));
+    }
+
+    [Fact]
+    public void VisibleTaskbar_WithMonitorGiven_StillGetsASlot() =>
+        Assert.NotNull(SecondTaskbarPlacement.Slot(new RectD(-3840, 1508, 3840, 72), null, Array.Empty<RectD>(), monitor: new RectD(-3840, -580, 3840, 2160)));
+
+    [Fact]
     public void NoRoomLeftOfTheClock_Hides() =>
         Assert.Null(SecondTaskbarPlacement.Slot(new RectD(0, 0, 100, 48), new RectD(10, 0, 70, 48), Array.Empty<RectD>()));
 }
