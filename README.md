@@ -12,6 +12,7 @@ The tray icon is a small controller that fills up like a battery: blue when heal
 - Time left on battery, and time to full while charging, learned from your own controller.
 - Low-battery notifications at 20%, 10% and 5%, once each per discharge.
 - Works over USB and Bluetooth, and notices plugging, unplugging and power-off within a few seconds.
+- Also on your other screens, for when a full-screen game covers the main taskbar: an icon on every extra taskbar (Windows only puts tray icons on the main one), and an optional floating battery badge you can drag anywhere. Low-battery warnings make it pulse, even when Windows is holding back notifications for your game. Both are switched on or off in the panel.
 - A panel with the controller reading, connection, headset jack, firmware version and Bluetooth address.
 - Opens Sony's PlayStation Accessories app for firmware updates, and says so plainly if it isn't installed.
 - Starts with Windows (can be turned off). Light on resources: about 0.1% CPU and 20 MB of memory.
@@ -56,7 +57,7 @@ It reads the controller's battery, charging state, headset-jack state, firmware 
 
 | File | Contents |
 |---|---|
-| `%APPDATA%\DualSenseTray\settings.json` | Your three switches. |
+| `%APPDATA%\DualSenseTray\settings.json` | Your switches, and where you dragged the floating badge. |
 | `%APPDATA%\DualSenseTray\learned.json` | How long a 10% battery step takes on your controller (for the estimates). |
 | `%APPDATA%\DualSenseTray\warnings.json` | Which low-battery warnings were already shown in the current discharge. |
 | `%LOCALAPPDATA%\DualSenseTray\app.log` | Start-ups, connections, disconnections and errors, with times. Trimmed at 256 KB. No controller address, and your user folder is written as `%USERPROFILE%`, so the log is safe to paste into a bug report. |
