@@ -52,7 +52,6 @@ public sealed class HoverCardWindow : PopupWindow
     {
         _view.Show(text, icon, theme);
         PopupPositioner.Place(this, _view, iconRect);
-        if (!IsVisible) Show();
     }
 
     public void HideCard() => Hide();
@@ -80,7 +79,6 @@ public sealed class PanelWindow : PopupWindow
     {
         _view.Show(model, settings, icon, theme);
         PopupPositioner.Place(this, _view, iconRect);
-        Show();
         Activate();
     }
 

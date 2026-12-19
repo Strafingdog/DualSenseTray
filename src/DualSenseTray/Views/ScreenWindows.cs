@@ -65,8 +65,10 @@ public abstract class ScreenSurfaceWindow : PopupWindow
     {
         if (!IsVisible) Show();
         uint flags = SWP_NOACTIVATE | (width is null ? SWP_NOSIZE : 0);
-        SetWindowPos(Hwnd, HWND_TOPMOST, (int)Math.Round(x), (int)Math.Round(y),
-            (int)Math.Round(width ?? 0), (int)Math.Round(height ?? 0), flags);
+        // Twice: the first move may carry the window onto a screen with different scaling, which makes WPF resize it.
+        for (int pass = 0; pass < 2; pass++)
+            SetWindowPos(Hwnd, HWND_TOPMOST, (int)Math.Round(x), (int)Math.Round(y),
+                (int)Math.Round(width ?? 0), (int)Math.Round(height ?? 0), flags);
     }
 
     /// <summary>Back above the taskbar: clicking a taskbar raises it over other always-on-top windows.</summary>
@@ -91,12 +93,11 @@ public sealed class TaskbarIconWindow : ScreenSurfaceWindow
 
     public void SetIcon(byte[] bgra, int sizePx)
     {
-        var bmp = BitmapSource.Create(sizePx, sizePx, 96, 96, PixelFormats.Bgra32, null, bgra, sizePx * 4);
+        // Tag the bitmap with this screen's pixel density so WPF shows it 1:1, exactly sizePx pixels.
+        double dpi = 96 * VisualTreeHelper.GetDpi(this).DpiScaleX;
+        var bmp = BitmapSource.Create(sizePx, sizePx, dpi, dpi, PixelFormats.Bgra32, null, bgra, sizePx * 4);
         bmp.Freeze();
         _image.Source = bmp;
-        double s = WindowScale;
-        _image.Width = sizePx / s;
-        _image.Height = sizePx / s;
     }
 
     public void ShowAt(RectD slot) => PlacePhysical(slot.Left, slot.Top, slot.Width, slot.Height);

@@ -1,32 +1,50 @@
 using System.Runtime.InteropServices;
 using System.Windows;
+using System.Windows.Interop;
+using System.Windows.Media;
 using DualSenseTray.Core.Platform;
 using static DualSenseTray.Interop.NativeShell;
 
 namespace DualSenseTray.Views;
 
-/// <summary>Puts a pop-up window beside the tray icon on whichever monitor and taskbar edge it's on.</summary>
+/// <summary>
+/// Puts a pop-up beside the icon it came from, in physical pixels. Screens can have different scaling (e.g. 100% and
+/// 150%), so the window is first moved onto the right screen, allowed to take on that screen's scaling, then placed.
+/// </summary>
 internal static class PopupPositioner
 {
-    [DllImport("shcore.dll")] private static extern int GetDpiForMonitor(IntPtr monitor, int dpiType, out uint dpiX, out uint dpiY);
+    [DllImport("user32.dll")] private static extern bool SetWindowPos(IntPtr hwnd, IntPtr after, int x, int y, int cx, int cy, uint flags);
+    private const uint SWP_NOSIZE = 0x1, SWP_NOZORDER = 0x4, SWP_NOACTIVATE = 0x10;
 
-    /// <summary>The window's content carries its own 12 px shadow margin, which serves as the gap from the taskbar.</summary>
+    /// <summary>Shows the window (if hidden) and places it; the content carries a 12 px margin that serves as the gap.</summary>
     public static void Place(Window window, FrameworkElement content, RectD iconRect)
     {
-        content.Measure(new Size(double.PositiveInfinity, double.PositiveInfinity));
-        var size = content.DesiredSize;
+        bool wasHidden = !window.IsVisible;
+        if (wasHidden)
+        {
+            window.Opacity = 0;   // don't flash at the old spot while moving
+            window.Show();
+        }
+        IntPtr hwnd = new WindowInteropHelper(window).EnsureHandle();
 
+        // 1. Onto the target screen, so the window adopts that screen's scaling.
+        Move(hwnd, iconRect.Left, iconRect.Top);
+        window.UpdateLayout();
+
+        // 2. Now its size is right for that screen: place it beside the icon.
+        double s = VisualTreeHelper.GetDpi(window).DpiScaleX;
+        double w = window.ActualWidth * s, h = window.ActualHeight * s;
         var r = new RECT { Left = (int)iconRect.Left, Top = (int)iconRect.Top, Right = (int)iconRect.Right, Bottom = (int)iconRect.Bottom };
-        IntPtr monitor = MonitorFromRect(ref r, MONITOR_DEFAULTTONEAREST);
         var info = new MONITORINFO { cbSize = Marshal.SizeOf<MONITORINFO>() };
-        GetMonitorInfo(monitor, ref info);
-        double scale = GetDpiForMonitor(monitor, 0, out uint dpi, out _) == 0 && dpi > 0 ? dpi / 96.0 : 1.0;
+        GetMonitorInfo(MonitorFromRect(ref r, MONITOR_DEFAULTTONEAREST), ref info);
+        var (x, y) = PopupPlacement.Place(iconRect, ToRect(info.rcWork), ToRect(info.rcMonitor), w, h, gap: 0);
+        Move(hwnd, x, y);
 
-        var (x, y) = PopupPlacement.Place(iconRect, ToRect(info.rcWork), ToRect(info.rcMonitor),
-            size.Width * scale, size.Height * scale, gap: 0);
-        window.Left = x / scale;
-        window.Top = y / scale;
+        if (wasHidden) window.Opacity = 1;
     }
+
+    private static void Move(IntPtr hwnd, double x, double y) =>
+        SetWindowPos(hwnd, IntPtr.Zero, (int)Math.Round(x), (int)Math.Round(y), 0, 0, SWP_NOSIZE | SWP_NOZORDER | SWP_NOACTIVATE);
 
     private static RectD ToRect(RECT r) => new(r.Left, r.Top, r.Right - r.Left, r.Bottom - r.Top);
 }
