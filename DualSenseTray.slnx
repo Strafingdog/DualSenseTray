@@ -1,0 +1,10 @@
+<Solution>
+  <Folder Name="/src/">
+    <Project Path="src/DualSenseTray.Core/DualSenseTray.Core.csproj" />
+    <Project Path="src/DualSenseTray/DualSenseTray.csproj" />
+  </Folder>
+  <Folder Name="/tests/">
+    <Project Path="tests/DualSenseTray.Core.Tests/DualSenseTray.Core.Tests.csproj" />
+    <Project Path="tests/DualSenseTray.Tests/DualSenseTray.Tests.csproj" />
+  </Folder>
+</Solution>

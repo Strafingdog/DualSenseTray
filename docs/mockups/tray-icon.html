@@ -1,0 +1,107 @@
+<h2>Which tray icon reads best at a glance?</h2>
+<p class="subtitle">Each row is the icon at its <b>real size</b> (16px - your screens run at 100% scaling, so this is exactly what the taskbar will show), on a dark and a light taskbar, then enlarged so you can see the detail. Click the one you like; tell me what to change in the terminal.</p>
+
+<div style="display:flex;align-items:center;gap:10px;margin:0 0 1.25rem 0;flex-wrap:wrap">
+  <span class="label" style="margin:0">Healthy battery colour:</span>
+  <button class="mock-button" id="tBlue" onclick="setHealthy('blue')">Sony blue</button>
+  <button class="mock-button" id="tBase" onclick="setHealthy('base')">Plain white / black (like Windows' own icons)</button>
+  <span style="font-size:12px;color:var(--text-secondary)">Low (20%) always turns amber, critical (10%) red. Charging uses Sony blue.</span>
+</div>
+
+<div class="options">
+  <div class="option" data-choice="a-fill" onclick="toggleSelect(this)">
+    <div class="letter">A</div>
+    <div class="content">
+      <h3>Controller that fills up</h3>
+      <p>Outline of a controller; the inside fills left-to-right like a battery. Outline turns amber/red when low. Charging: a bolt inside, no level.</p>
+      <div data-concept="A"></div>
+    </div>
+  </div>
+  <div class="option" data-choice="b-bar" onclick="toggleSelect(this)">
+    <div class="letter">B</div>
+    <div class="content">
+      <h3>Controller with a battery bar underneath</h3>
+      <p>Solid controller on top, a thin bar below shows the level. Charging: the controller turns Sony blue with a bolt, bar hidden.</p>
+      <div data-concept="B"></div>
+    </div>
+  </div>
+  <div class="option" data-choice="c-number" onclick="toggleSelect(this)">
+    <div class="letter">C</div>
+    <div class="content">
+      <h3>Small controller with the percentage</h3>
+      <p>Closest to a phone: tiny controller on top, the number below. Charging: blue controller with a bolt instead of the number.</p>
+      <div data-concept="C"></div>
+    </div>
+  </div>
+</div>
+
+<script>
+(function(){
+  const CTRL = "M4.2 3.5H11.8C13.4 3.5 14.4 4.6 14.8 6.4L15.6 11.2C15.9 12.9 14.4 13.9 13.2 12.9L11.4 11.2H4.6L2.8 12.9C1.6 13.9 .1 12.9 .4 11.2L1.2 6.4C1.6 4.6 2.6 3.5 4.2 3.5Z";
+  const STICKS = "M4.3 7.4a1.2 1.2 0 1 0 2.4 0a1.2 1.2 0 1 0-2.4 0ZM9.3 7.4a1.2 1.2 0 1 0 2.4 0a1.2 1.2 0 1 0-2.4 0Z";
+  const BOLT_A = "M8.9 4.6 6.4 8H8L7.1 10.6 9.6 7.2H8Z";
+  const BOLT_B = "M8.9 4.4 6.3 7.6H7.9L7.1 10 9.7 6.8H8.1Z";
+  const BOLT_C = "M9 8.4 6.5 12.1H8.1L7.3 15.6 9.8 11.8H8.2Z";
+  const TH = {
+    dark:  {bg:'#1c1c1c', base:'#ffffff', blue:'#3d9bff', amber:'#ffb020', red:'#ff5a5f', chg:'#3d9bff', text:'#ffffff'},
+    light: {bg:'#eeeeee', base:'#1a1a1a', blue:'#0062c4', amber:'#c77800', red:'#d42a2a', chg:'#0062c4', text:'#000000'}
+  };
+  const STATES = [
+    {l:100,t:'Full'},{l:70,t:'70%'},{l:40,t:'40%'},{l:20,t:'20% low'},{l:10,t:'10% critical'},
+    {c:1,t:'Charging'},{d:1,t:'Not connected'}
+  ];
+  let healthy = 'blue', uid = 0;
+  const lvl = (th,l) => l<=10 ? th.red : l<=25 ? th.amber : (healthy==='blue' ? th.blue : th.base);
+
+  function A(s,th){
+    const id = 'clipA' + (uid++);
+    if (s.d) return `<path d="${CTRL}" fill="none" stroke="${th.base}" stroke-width="1.2" opacity=".4"/>`;
+    if (s.c) return `<path d="${CTRL}" fill="none" stroke="${th.base}" stroke-width="1.2"/><path d="${BOLT_A}" fill="${th.chg}"/>`;
+    const w = (0.4 + 15.2*s.l/100).toFixed(2);
+    const outline = s.l<=25 ? lvl(th,s.l) : th.base;
+    return `<defs><clipPath id="${id}"><path d="${CTRL}"/></clipPath></defs>`+
+           `<rect x="0" y="0" width="${w}" height="16" fill="${lvl(th,s.l)}" clip-path="url(#${id})"/>`+
+           `<path d="${CTRL}" fill="none" stroke="${outline}" stroke-width="1.2"/>`;
+  }
+  function B(s,th){
+    const g = (fill,op,ty) => `<path d="${CTRL}${STICKS}" fill-rule="evenodd" fill="${fill}" opacity="${op}" transform="translate(.42 ${ty}) scale(.95)"/>`;
+    if (s.d) return g(th.base,.4,-2.925) + `<rect x="1" y="11.6" width="14" height="3" rx="1.5" fill="${th.base}" opacity=".18"/>`;
+    if (s.c) return `<path d="${CTRL}" fill="${th.chg}" transform="translate(.42 .075) scale(.95)"/><path d="${BOLT_B}" fill="${th.bg}"/>`;
+    const w = (14*s.l/100).toFixed(2);
+    return g(th.base,1,-2.925) +
+      `<rect x="1" y="11.6" width="14" height="3" rx="1.5" fill="${th.base}" opacity=".25"/>`+
+      `<rect x="1" y="11.6" width="${w}" height="3" rx="1.5" fill="${lvl(th,s.l)}"/>`;
+  }
+  function C(s,th){
+    const g = (fill,op) => `<path d="${CTRL}${STICKS}" fill-rule="evenodd" fill="${fill}" opacity="${op}" transform="translate(3.05 -2.17) scale(.62)"/>`;
+    const txt = (t,fill,op,small) => `<text x="8" y="15.7" text-anchor="middle" font-family="Segoe UI, sans-serif" font-weight="700" font-size="${small?7.6:9.4}" letter-spacing="${small?-.5:0}" fill="${fill}" opacity="${op}">${t}</text>`;
+    if (s.d) return g(th.base,.4) + txt('--',th.base,.4,false);
+    if (s.c) return g(th.chg,1) + `<path d="${BOLT_C}" fill="${th.chg}"/>`;
+    return g(th.base,1) + txt(s.l, lvl(th,s.l), 1, s.l===100);
+  }
+  const FN = {A, B, C};
+
+  function strip(fn, thName, size){
+    const th = TH[thName], big = size > 16;
+    const cells = STATES.map(s =>
+      `<div style="display:flex;flex-direction:column;align-items:center;gap:${big?8:6}px;min-width:${big?76:60}px">`+
+      `<svg width="${size}" height="${size}" viewBox="0 0 16 16" style="overflow:visible;display:block">${fn(s,th)}</svg>`+
+      `<span style="font-size:10px;color:${th.text};opacity:.6;white-space:nowrap">${s.t}</span></div>`).join('');
+    const tag = big ? 'enlarged x4' : (thName==='dark' ? 'real size, dark taskbar' : 'real size, light taskbar');
+    return `<div style="display:flex;align-items:flex-end;gap:6px;background:${th.bg};padding:12px 14px 10px;border-radius:8px;margin-top:8px;overflow-x:auto">`+
+           `<span style="font-size:9px;letter-spacing:.06em;text-transform:uppercase;color:${th.text};opacity:.45;width:72px;flex:none;align-self:center">${tag}</span>${cells}</div>`;
+  }
+
+  function render(){
+    uid = 0;
+    document.querySelectorAll('[data-concept]').forEach(el => {
+      const fn = FN[el.dataset.concept];
+      el.innerHTML = strip(fn,'dark',16) + strip(fn,'light',16) + strip(fn,'dark',64);
+    });
+    document.getElementById('tBlue').style.outline = healthy==='blue' ? '2px solid #3d9bff' : 'none';
+    document.getElementById('tBase').style.outline = healthy==='base' ? '2px solid #3d9bff' : 'none';
+  }
+  window.setHealthy = h => { healthy = h; render(); };
+  render();
+})();
+</script>

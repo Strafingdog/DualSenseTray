@@ -1,0 +1,7 @@
+# Weekly checks for updated or vulnerable NuGet packages (test projects only; the app itself has no packages).
+version: 2
+updates:
+  - package-ecosystem: nuget
+    directory: /
+    schedule:
+      interval: weekly

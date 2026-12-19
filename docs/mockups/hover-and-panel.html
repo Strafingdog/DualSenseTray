@@ -1,0 +1,131 @@
+<h2>Hover card and the panel you get when you click</h2>
+<p class="subtitle"><b>Hover</b> the tray icon: a small card with the essentials (including the % while charging). <b>Click</b> it: a fuller panel above the tray, like Windows' own volume and Wi-Fi panels. Both follow your light/dark setting. Below: dark shown on battery over Bluetooth, light shown charging over USB.</p>
+
+<style>
+  .ds-row{display:flex;gap:28px;align-items:flex-end;flex-wrap:wrap;padding:24px;border-radius:12px;margin-bottom:18px}
+  .ds-tag{font-size:10px;letter-spacing:.08em;text-transform:uppercase;opacity:.55;margin-bottom:8px}
+  .ds-card,.ds-panel{font-family:"Segoe UI Variable Text","Segoe UI",sans-serif;border-radius:10px;box-shadow:0 8px 28px rgba(0,0,0,.35)}
+  .ds-card{width:250px;padding:14px 16px;display:flex;gap:14px;align-items:center}
+  .ds-panel{width:340px;overflow:hidden}
+  .ds-hero{padding:20px 20px 16px;display:flex;gap:18px;align-items:center}
+  .ds-pct{font-size:40px;font-weight:600;line-height:1;letter-spacing:-.02em}
+  .ds-sub{font-size:13px;margin-top:6px}
+  .ds-name{font-size:12px;opacity:.65;margin-bottom:6px}
+  .ds-list{padding:6px 20px 8px}
+  .ds-item{display:flex;justify-content:space-between;font-size:13px;padding:8px 0}
+  .ds-item span:first-child{opacity:.6}
+  .ds-tog{display:flex;justify-content:space-between;align-items:center;font-size:13px;padding:8px 0}
+  .ds-sw{width:38px;height:20px;border-radius:10px;position:relative;flex:none}
+  .ds-sw::after{content:"";position:absolute;top:4px;width:12px;height:12px;border-radius:50%;background:#fff}
+  .ds-sw.on::after{right:4px}.ds-sw.off::after{left:4px}
+  .ds-foot{padding:12px 20px;display:flex;justify-content:space-between;align-items:center;font-size:13px}
+  .ds-btn{padding:6px 14px;border-radius:6px;font-size:13px;font-weight:600}
+  .ds-pill{display:inline-block;font-size:11px;font-weight:600;padding:2px 8px;border-radius:10px;margin-left:6px;vertical-align:2px}
+</style>
+
+<div class="ds-row" style="background:#202020;color:#fff">
+  <div>
+    <div class="ds-tag">Hover - dark</div>
+    <div class="ds-card" style="background:#2b2b2b;border:1px solid #3a3a3a">
+      <svg width="52" height="52" viewBox="0 0 16 16" data-glyph="70,dark,bat"></svg>
+      <div>
+        <div style="font-size:12px;opacity:.65">DualSense</div>
+        <div style="font-size:22px;font-weight:600;line-height:1.15">70%</div>
+        <div style="font-size:12px;opacity:.8">On battery &middot; Bluetooth</div>
+        <div style="font-size:12px;opacity:.55">About 5 h left</div>
+      </div>
+    </div>
+  </div>
+  <div>
+    <div class="ds-tag">Click - dark</div>
+    <div class="ds-panel" style="background:#2b2b2b;border:1px solid #3a3a3a">
+      <div class="ds-hero" style="background:linear-gradient(135deg,#00439c 0%,#0070d1 100%)">
+        <svg width="92" height="92" viewBox="0 0 16 16" data-glyph="70,hero,bat"></svg>
+        <div>
+          <div class="ds-name" style="opacity:.8">DualSense Wireless Controller</div>
+          <div class="ds-pct">70%</div>
+          <div class="ds-sub">On battery &middot; about 5 h left</div>
+        </div>
+      </div>
+      <div class="ds-list">
+        <div class="ds-item" style="border-bottom:1px solid #3a3a3a"><span>Connection</span><span>Bluetooth</span></div>
+        <div class="ds-item" style="border-bottom:1px solid #3a3a3a"><span>Headset jack</span><span>Nothing plugged in</span></div>
+        <div class="ds-item" style="border-bottom:1px solid #3a3a3a"><span>Firmware</span><span>06.41 &middot; built 17 Mar 2026</span></div>
+        <div class="ds-item" style="border-bottom:1px solid #3a3a3a"><span>Controller address</span><span style="font-family:Consolas,monospace;font-size:12px">12:34:56:78:9A:BC</span></div>
+        <div class="ds-tog" style="border-bottom:1px solid #3a3a3a"><span>Warn me at 20% and 10%</span><span class="ds-sw on" style="background:#0070d1"></span></div>
+        <div class="ds-tog"><span>Start with Windows</span><span class="ds-sw on" style="background:#0070d1"></span></div>
+      </div>
+      <div class="ds-foot" style="background:#232323;border-top:1px solid #3a3a3a">
+        <span style="opacity:.55;font-size:12px">Firmware updates</span>
+        <span class="ds-btn" style="background:#0070d1;color:#fff">Open PlayStation Accessories</span>
+      </div>
+    </div>
+  </div>
+</div>
+
+<div class="ds-row" style="background:#eeeeee;color:#1a1a1a">
+  <div>
+    <div class="ds-tag">Hover - light</div>
+    <div class="ds-card" style="background:#fbfbfb;border:1px solid #e0e0e0;box-shadow:0 8px 24px rgba(0,0,0,.12)">
+      <svg width="52" height="52" viewBox="0 0 16 16" data-glyph="40,light,chg"></svg>
+      <div>
+        <div style="font-size:12px;opacity:.6">DualSense</div>
+        <div style="font-size:22px;font-weight:600;line-height:1.15">40% <span class="ds-pill" style="background:#e3efff;color:#0062c4">Charging</span></div>
+        <div style="font-size:12px;opacity:.75">USB cable</div>
+        <div style="font-size:12px;opacity:.5">Full in about 1 h 30 min</div>
+      </div>
+    </div>
+  </div>
+  <div>
+    <div class="ds-tag">Click - light</div>
+    <div class="ds-panel" style="background:#fbfbfb;border:1px solid #e0e0e0;box-shadow:0 8px 24px rgba(0,0,0,.12)">
+      <div class="ds-hero" style="background:linear-gradient(135deg,#00439c 0%,#0070d1 100%);color:#fff">
+        <svg width="92" height="92" viewBox="0 0 16 16" data-glyph="40,hero,chg"></svg>
+        <div>
+          <div class="ds-name" style="opacity:.8">DualSense Wireless Controller</div>
+          <div class="ds-pct">40%</div>
+          <div class="ds-sub">Charging &middot; full in about 1 h 30 min</div>
+        </div>
+      </div>
+      <div class="ds-list">
+        <div class="ds-item" style="border-bottom:1px solid #e6e6e6"><span>Connection</span><span>USB cable</span></div>
+        <div class="ds-item" style="border-bottom:1px solid #e6e6e6"><span>Headset jack</span><span>Headphones plugged in</span></div>
+        <div class="ds-item" style="border-bottom:1px solid #e6e6e6"><span>Firmware</span><span>06.41 &middot; built 17 Mar 2026</span></div>
+        <div class="ds-item" style="border-bottom:1px solid #e6e6e6"><span>Controller address</span><span style="font-family:Consolas,monospace;font-size:12px">12:34:56:78:9A:BC</span></div>
+        <div class="ds-tog" style="border-bottom:1px solid #e6e6e6"><span>Warn me at 20% and 10%</span><span class="ds-sw on" style="background:#0062c4"></span></div>
+        <div class="ds-tog"><span>Start with Windows</span><span class="ds-sw off" style="background:#c8c8c8"></span></div>
+      </div>
+      <div class="ds-foot" style="background:#f2f2f2;border-top:1px solid #e6e6e6">
+        <span style="opacity:.55;font-size:12px">Firmware updates</span>
+        <span class="ds-btn" style="background:#0062c4;color:#fff">Open PlayStation Accessories</span>
+      </div>
+    </div>
+  </div>
+</div>
+
+<p style="font-size:13px;color:var(--text-secondary);max-width:760px">The time-left figures are estimates the app would learn from how fast the level drops. The controller only reports in 10% steps, so they'd start as "Estimating..." and firm up after a while of use. Tell me what to add, drop or change.</p>
+
+<script>
+(function(){
+  const CTRL = "M4.2 3.5H11.8C13.4 3.5 14.4 4.6 14.8 6.4L15.6 11.2C15.9 12.9 14.4 13.9 13.2 12.9L11.4 11.2H4.6L2.8 12.9C1.6 13.9 .1 12.9 .4 11.2L1.2 6.4C1.6 4.6 2.6 3.5 4.2 3.5Z";
+  const BOLT = "M8.9 4.6 6.4 8H8L7.1 10.6 9.6 7.2H8Z";
+  const TH = {
+    dark:  {base:'#ffffff', fill:'#3d9bff', chg:'#3d9bff'},
+    light: {base:'#1a1a1a', fill:'#0062c4', chg:'#0062c4'},
+    hero:  {base:'#ffffff', fill:'rgba(255,255,255,.9)', chg:'#ffffff'}
+  };
+  let n = 0;
+  document.querySelectorAll('[data-glyph]').forEach(svg => {
+    const [lv, thn, mode] = svg.dataset.glyph.split(',');
+    const th = TH[thn], id = 'gc' + (n++);
+    if (mode === 'chg') {
+      svg.innerHTML = `<path d="${CTRL}" fill="none" stroke="${th.base}" stroke-width="1"/><path d="${BOLT}" fill="${th.chg}"/>`;
+    } else {
+      const w = (0.4 + 15.2 * lv / 100).toFixed(2);
+      svg.innerHTML = `<defs><clipPath id="${id}"><path d="${CTRL}"/></clipPath></defs>` +
+        `<rect x="0" y="0" width="${w}" height="16" fill="${th.fill}" clip-path="url(#${id})"/>` +
+        `<path d="${CTRL}" fill="none" stroke="${th.base}" stroke-width="1"/>`;
+    }
+  });
+})();
+</script>
