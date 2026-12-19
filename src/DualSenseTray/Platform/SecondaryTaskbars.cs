@@ -43,7 +43,7 @@ public static class SecondaryTaskbars
             }
             return found;
         }
-        catch (Exception e) when (e is ElementNotAvailableException or COMException or InvalidOperationException)
+        catch (Exception e) when (e is ElementNotAvailableException or COMException or InvalidOperationException or TimeoutException)
         {
             return Array.Empty<SecondaryTaskbar>();
         }

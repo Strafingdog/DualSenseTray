@@ -34,7 +34,7 @@ public partial class App : Application
     private readonly TrayIconState _trayState = new();
     private bool _iconShown;
     private OtherScreens? _otherScreens;
-    private bool _hoverFromTray;
+    private bool _hoverFromTray, _hoverFloating;
     private DateTimeOffset? _panelOpenedAt, _panelHiddenAt;
     private IDisposable? _exitListener;
     private readonly HoverGuard _hoverGuard = new();
@@ -172,7 +172,7 @@ public partial class App : Application
         RenderIcon();
         _otherScreens?.Refresh(_status, _theme, NotifyIconHost.IconSizePx());
         var icon = TrayIconModel.From(_status);
-        if (HoverVisible) Hover.ShowAt(IconRect(), StatusText.Hover(_status), icon, _theme);
+        if (HoverVisible) Hover.ShowAt(_hoverFromTray ? IconRect() : _hoverAnchor, StatusText.Hover(_status), icon, _theme, _hoverFloating);
         if (PanelVisible) Panel.Refresh(PanelModel.From(_status, PsAccessories.IsInstalled), _settings, icon);
 
         if (update.WarnAt is int threshold)
@@ -212,6 +212,7 @@ public partial class App : Application
     {
         if (PanelVisible) return;
         _hoverFromTray = anchor is null;
+        _hoverFloating = floating;
         _hoverAnchor = anchor ?? IconRect();
         Hover.ShowAt(_hoverAnchor, StatusText.Hover(_status), TrayIconModel.From(_status), _theme, floating);
         _hoverGuard.Reset();
@@ -280,7 +281,7 @@ public partial class App : Application
         _otherScreens?.Refresh(_status, _theme, NotifyIconHost.IconSizePx());
         var icon = TrayIconModel.From(_status);
         if (PanelVisible) Panel.ApplyTheme(PanelModel.From(_status, PsAccessories.IsInstalled), _settings, icon, _theme);
-        if (HoverVisible) Hover.ShowAt(IconRect(), StatusText.Hover(_status), icon, _theme);
+        if (HoverVisible) Hover.ShowAt(_hoverFromTray ? IconRect() : _hoverAnchor, StatusText.Hover(_status), icon, _theme, _hoverFloating);
     }
 
     private void ApplySettings(AppSettings settings)

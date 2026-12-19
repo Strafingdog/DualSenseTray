@@ -77,8 +77,15 @@ public sealed class OtherScreens : IDisposable
         var set = _settings();
         var bars = set.ShowOnSecondTaskbar || set.ShowFloatingBadge ? SecondaryTaskbars.Find() : Array.Empty<SecondaryTaskbar>();
 
+        IntPtr fullScreen = FullScreenMonitor();
         var slots = set.ShowOnSecondTaskbar
-            ? bars.Select(b => SecondTaskbarPlacement.Slot(b.Bounds, b.Clock, b.AppButtons)).ToList()
+            ? bars.Select(b =>
+            {
+                IntPtr monitor = MonitorOf(b.Bounds);
+                if (monitor == fullScreen) return (RectD?)null;   // a full-screen game or video: the taskbar is hidden, so are we
+                double s = ScaleOf(monitor);
+                return SecondTaskbarPlacement.Slot(b.Bounds, b.Clock, b.AppButtons, slotWidth: 32 * s, gap: 8 * s);
+            }).ToList()
             : new List<RectD?>();
         while (_icons.Count < slots.Count) _icons.Add(NewIcon());
         while (_icons.Count > slots.Count) { _icons[^1].Close(); _icons.RemoveAt(_icons.Count - 1); }
@@ -95,7 +102,8 @@ public sealed class OtherScreens : IDisposable
             var (x, y) = set.FloatingBadgeX is { } sx && set.FloatingBadgeY is { } sy && BadgePlacement.IsVisible(sx, sy, w, h, WorkAreas())
                 ? (sx, sy)
                 : DefaultBadgeSpot(bars, w, h);
-            _badge.ShowAt(x, y);
+            if (MonitorOf(new RectD(x, y, w, h)) == fullScreen) _badge.Hide();
+            else _badge.ShowAt(x, y);
         }
         else _badge?.Hide();
 
@@ -113,6 +121,7 @@ public sealed class OtherScreens : IDisposable
 
     private void Redraw()
     {
+        HideOverFullScreen();
         var model = TrayIconModel.From(_status);
         // Each second screen may have its own scaling: draw the icon at that screen's own size.
         foreach (var group in _icons.GroupBy(i => i.IsVisible ? i.IconSizePx : _iconSize))
@@ -161,6 +170,49 @@ public sealed class OtherScreens : IDisposable
         var work = WorkAreas().FirstOrDefault();
         return BadgePlacement.Default(new RectD(work.Left, work.Bottom, work.Width, 0), null, w, h);
     }
+
+    /// <summary>Step aside at once when a full-screen game or video takes over a screen (re-shown by the next relayout).</summary>
+    private void HideOverFullScreen()
+    {
+        IntPtr fullScreen = FullScreenMonitor();
+        if (fullScreen == IntPtr.Zero) return;
+        foreach (var i in _icons)
+            if (i.IsVisible && MonitorOf(i.PhysicalBounds) == fullScreen) i.Hide();
+        if (_badge is { IsVisible: true } b && MonitorOf(b.PhysicalBounds) == fullScreen) b.Hide();
+    }
+
+    /// <summary>The screen a full-screen foreground window covers (not the desktop or a taskbar), or zero.</summary>
+    private static IntPtr FullScreenMonitor()
+    {
+        IntPtr fg = GetForegroundWindow();
+        if (fg == IntPtr.Zero || !GetWindowRect(fg, out var wr)) return IntPtr.Zero;
+        var cls = new System.Text.StringBuilder(64);
+        GetClassName(fg, cls, cls.Capacity);
+        if (cls.ToString() is "Progman" or "WorkerW" or "Shell_TrayWnd" or "Shell_SecondaryTrayWnd") return IntPtr.Zero;
+        IntPtr monitor = MonitorFromWindow(fg, 2);
+        var info = new MONITORINFO { cbSize = Marshal.SizeOf<MONITORINFO>() };
+        if (!GetMonitorInfo(monitor, ref info)) return IntPtr.Zero;
+        var m = info.rcMonitor;
+        bool covers = ScreenCover.IsFullScreen(new RectD(wr.Left, wr.Top, wr.Right - wr.Left, wr.Bottom - wr.Top),
+            new RectD(m.Left, m.Top, m.Right - m.Left, m.Bottom - m.Top));
+        return covers ? monitor : IntPtr.Zero;
+    }
+
+    private static IntPtr MonitorOf(RectD r)
+    {
+        var rc = new RECT { Left = (int)r.Left, Top = (int)r.Top, Right = (int)r.Right, Bottom = (int)r.Bottom };
+        return MonitorFromRect(ref rc, 2);
+    }
+
+    private static double ScaleOf(IntPtr monitor) =>
+        GetDpiForMonitor(monitor, 0, out uint dpi, out _) == 0 && dpi > 0 ? dpi / 96.0 : 1.0;
+
+    [DllImport("user32.dll")] private static extern IntPtr GetForegroundWindow();
+    [DllImport("user32.dll")] private static extern bool GetWindowRect(IntPtr hwnd, out RECT rect);
+    [DllImport("user32.dll", CharSet = CharSet.Unicode)] private static extern int GetClassName(IntPtr hwnd, System.Text.StringBuilder name, int max);
+    [DllImport("user32.dll")] private static extern IntPtr MonitorFromWindow(IntPtr hwnd, uint flags);
+    [DllImport("user32.dll")] private static extern IntPtr MonitorFromRect(ref RECT rect, uint flags);
+    [DllImport("shcore.dll")] private static extern int GetDpiForMonitor(IntPtr monitor, int type, out uint dpiX, out uint dpiY);
 
     [StructLayout(LayoutKind.Sequential)] private struct RECT { public int Left, Top, Right, Bottom; }
     [StructLayout(LayoutKind.Sequential)] private struct MONITORINFO { public int cbSize; public RECT rcMonitor, rcWork; public uint dwFlags; }
