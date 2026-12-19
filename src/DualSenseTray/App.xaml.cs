@@ -33,6 +33,8 @@ public partial class App : Application
     private IntPtr _icon;
     private readonly TrayIconState _trayState = new();
     private bool _iconShown;
+    private OtherScreens? _otherScreens;
+    private bool _hoverFromTray;
     private DateTimeOffset? _panelOpenedAt, _panelHiddenAt;
     private IDisposable? _exitListener;
     private readonly HoverGuard _hoverGuard = new();
@@ -104,12 +106,12 @@ public partial class App : Application
 
         _host = new NotifyIconHost();
 
-        _host.HoverOpened += ShowHover;
+        _host.HoverOpened += () => ShowHover();
         _host.HoverClosed += HideHover;
         _host.LeftClicked += TogglePanel;
         _host.ContextMenuRequested += ShowMenu;
         _host.ThemeChanged += OnThemeChanged;
-        _host.DpiOrTaskbarChanged += () => { _trayState.Invalidate(); RenderIcon(); };
+        _host.DpiOrTaskbarChanged += () => { _trayState.Invalidate(); RenderIcon(); _otherScreens?.Relayout(); };
 
         RenderIcon();
         AppLog.Write("started");
@@ -119,6 +121,14 @@ public partial class App : Application
         _monitor = new ControllerMonitor(session, action => Dispatcher.BeginInvoke(action), OnUpdate,
             () => _ratesStore.Save(_estimator.Rates), () => _warningsStore.Save(_warnings.Fired.ToArray()));
         _host.DeviceChanged += _monitor.Wake;
+
+        // The battery on other screens (a full-screen game can cover the main taskbar).
+        _otherScreens = new OtherScreens(() => _settings,
+            badgeMoved: (x, y) => ApplySettings(_settings with { FloatingBadgeX = x, FloatingBadgeY = y }),
+            hover: anchor => ShowHover(anchor), unhover: HideHover,
+            click: anchor => TogglePanel(anchor), menu: ShowMenu);
+        _otherScreens.Refresh(_status, _theme, NotifyIconHost.IconSizePx());
+        _otherScreens.Start();
         _monitor.Start();
     }
 
@@ -126,6 +136,7 @@ public partial class App : Application
     {
         _exitListener?.Dispose();
         _monitor?.Dispose();
+        _otherScreens?.Dispose();
         _host?.Dispose();
         if (_icon != IntPtr.Zero) DestroyIcon(_icon);
         _singleInstance?.Dispose();
@@ -159,6 +170,7 @@ public partial class App : Application
     {
         _status = update.Status;
         RenderIcon();
+        _otherScreens?.Refresh(_status, _theme, NotifyIconHost.IconSizePx());
         var icon = TrayIconModel.From(_status);
         if (HoverVisible) Hover.ShowAt(IconRect(), StatusText.Hover(_status), icon, _theme);
         if (PanelVisible) Panel.Refresh(PanelModel.From(_status, PsAccessories.IsInstalled), _settings, icon);
@@ -167,6 +179,7 @@ public partial class App : Application
         {
             var (title, body) = WarningText.For(threshold, _status.TimeLeft);
             _host.Notify(title, body);
+            _otherScreens?.Warned();
             AppLog.Write($"warned at {threshold}%");
         }
     }
@@ -194,10 +207,12 @@ public partial class App : Application
         if (previous != IntPtr.Zero) DestroyIcon(previous);
     }
 
-    private void ShowHover()
+    /// <param name="anchor">The second-taskbar icon or pill that was hovered; null for the main tray icon.</param>
+    private void ShowHover(RectD? anchor = null)
     {
         if (PanelVisible) return;
-        _hoverAnchor = IconRect();
+        _hoverFromTray = anchor is null;
+        _hoverAnchor = anchor ?? IconRect();
         Hover.ShowAt(_hoverAnchor, StatusText.Hover(_status), TrayIconModel.From(_status), _theme);
         _hoverGuard.Reset();
         _hoverTimer ??= new System.Windows.Threading.DispatcherTimer(TimeSpan.FromMilliseconds(500),
@@ -216,11 +231,13 @@ public partial class App : Application
     {
         if (!HoverVisible) { _hoverTimer?.Stop(); return; }
         GetCursorPos(out var p);
-        var icon = _host.GetIconRect() is { Width: > 0 } r ? r : _hoverAnchor;
+        var icon = _hoverFromTray && _host.GetIconRect() is { Width: > 0 } r ? r : _hoverAnchor;
         if (_hoverGuard.ShouldHide(icon, p.X, p.Y, DateTimeOffset.Now)) HideHover();
     }
 
-    private void TogglePanel()
+    private void TogglePanel() => TogglePanel(null);
+
+    private void TogglePanel(RectD? anchor)
     {
         HideHover();
         if (PanelVisible)
@@ -228,17 +245,20 @@ public partial class App : Application
             Panel.Hide();
             return;
         }
-        if (PanelToggle.ShouldOpen(DateTimeOffset.Now, _panelOpenedAt, _panelHiddenAt)) OpenPanel();
+        if (PanelToggle.ShouldOpen(DateTimeOffset.Now, _panelOpenedAt, _panelHiddenAt)) OpenPanel(anchor);
     }
 
-    private void OpenPanel() =>
-        Panel.ShowAt(IconRect(), PanelModel.From(_status, PsAccessories.IsInstalled), _settings, TrayIconModel.From(_status), _theme);
+    private void OpenPanel(RectD? anchor = null) =>
+        Panel.ShowAt(anchor ?? IconRect(), PanelModel.From(_status, PsAccessories.IsInstalled), _settings, TrayIconModel.From(_status), _theme);
 
-    private void ShowMenu(int x, int y)
+    private void ShowMenu(int x, int y) => ShowMenu(x, y, false);
+
+    private void ShowMenu(int x, int y, bool fromBadge)
     {
         HideHover();
-        switch (TrayMenu.Show(_host.Hwnd, x, y, PsAccessories.IsInstalled, _settings.StartWithWindows))
+        switch (TrayMenu.Show(_host.Hwnd, x, y, PsAccessories.IsInstalled, _settings.StartWithWindows, offerHideBadge: _settings.ShowFloatingBadge))
         {
+            case TrayCommand.HideBadge: ApplySettings(_settings with { ShowFloatingBadge = false }); break;
             case TrayCommand.OpenPanel: OpenPanel(); break;
             case TrayCommand.OpenPsAccessories: OpenPsAccessories(); break;
             case TrayCommand.ToggleStartup: ApplySettings(_settings with { StartWithWindows = !_settings.StartWithWindows }); break;
@@ -257,6 +277,7 @@ public partial class App : Application
     {
         _theme = ThemeWatcher.Current();
         RenderIcon();
+        _otherScreens?.Refresh(_status, _theme, NotifyIconHost.IconSizePx());
         var icon = TrayIconModel.From(_status);
         if (PanelVisible) Panel.ApplyTheme(PanelModel.From(_status, PsAccessories.IsInstalled), _settings, icon, _theme);
         if (HoverVisible) Hover.ShowAt(IconRect(), StatusText.Hover(_status), icon, _theme);
@@ -267,6 +288,7 @@ public partial class App : Application
         _settings = settings;
         if (!_settingsStore.TrySave(settings)) AppLog.Write("could not save settings");
         SetStartupEntry(settings.StartWithWindows);   // an explicit choice: always applied
+        _otherScreens?.Relayout();
         if (PanelVisible) Panel.Refresh(PanelModel.From(_status, PsAccessories.IsInstalled), _settings, TrayIconModel.From(_status));
     }
 

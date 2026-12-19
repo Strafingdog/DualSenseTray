@@ -2,12 +2,12 @@ using static DualSenseTray.Interop.NativeShell;
 
 namespace DualSenseTray.Tray;
 
-public enum TrayCommand { None, OpenPanel, OpenPsAccessories, ToggleStartup, Exit }
+public enum TrayCommand { None, OpenPanel, OpenPsAccessories, ToggleStartup, HideBadge, Exit }
 
 /// <summary>The right-click menu (native Win32 menu, so it looks like Windows' own).</summary>
 public static class TrayMenu
 {
-    public static TrayCommand Show(IntPtr owner, int x, int y, bool psAccessoriesInstalled, bool startWithWindows)
+    public static TrayCommand Show(IntPtr owner, int x, int y, bool psAccessoriesInstalled, bool startWithWindows, bool offerHideBadge = false)
     {
         IntPtr menu = CreatePopupMenu();
         try
@@ -16,6 +16,7 @@ public static class TrayMenu
             if (psAccessoriesInstalled) AppendMenu(menu, MF_STRING, (UIntPtr)TrayCommand.OpenPsAccessories, "Open PlayStation Accessories");
             else AppendMenu(menu, MF_STRING | MF_GRAYED, (UIntPtr)TrayCommand.None, "PlayStation Accessories not found");
             AppendMenu(menu, MF_STRING | (startWithWindows ? MF_CHECKED : 0), (UIntPtr)TrayCommand.ToggleStartup, "Start with Windows");
+            if (offerHideBadge) AppendMenu(menu, MF_STRING, (UIntPtr)TrayCommand.HideBadge, "Hide floating badge");
             AppendMenu(menu, MF_SEPARATOR, UIntPtr.Zero, null);
             AppendMenu(menu, MF_STRING, (UIntPtr)TrayCommand.Exit, "Exit");
 
