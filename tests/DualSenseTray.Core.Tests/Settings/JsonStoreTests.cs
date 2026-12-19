@@ -23,6 +23,35 @@ public sealed class JsonStoreTests : IDisposable
     }
 
     [Fact]
+    public void Defaults_SecondTaskbarOn_FloatingBadgeOff_NoSavedPosition()
+    {
+        var s = new AppSettings();
+        Assert.True(s.ShowOnSecondTaskbar);
+        Assert.False(s.ShowFloatingBadge);
+        Assert.Null(s.FloatingBadgeX);
+        Assert.Null(s.FloatingBadgeY);
+    }
+
+    [Fact]
+    public void OlderSettingsFile_GetsTheNewDefaults()
+    {
+        Directory.CreateDirectory(_dir);
+        File.WriteAllText(PathFor("settings.json"), """{"WarnLowBattery":false}""");
+        var s = new JsonStore<AppSettings>(PathFor("settings.json"), new AppSettings()).Load();
+        Assert.True(s.ShowOnSecondTaskbar);
+        Assert.False(s.ShowFloatingBadge);
+    }
+
+    [Fact]
+    public void BadgePosition_RoundTrips()
+    {
+        var store = new JsonStore<AppSettings>(PathFor("settings.json"), new AppSettings());
+        var s = new AppSettings { ShowFloatingBadge = true, FloatingBadgeX = -1450.5, FloatingBadgeY = 963 };
+        store.Save(s);
+        Assert.Equal(s, store.Load());
+    }
+
+    [Fact]
     public void Load_Missing_ReturnsDefaults()
     {
         var defaults = new AppSettings();
