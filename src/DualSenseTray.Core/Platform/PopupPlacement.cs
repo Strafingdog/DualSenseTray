@@ -20,5 +20,16 @@ public static class PopupPlacement
         return (centreX, workArea.Bottom - height - gap);                                          // bottom (default)
     }
 
+    /// <summary>
+    /// For the floating pill: above it if there's room, otherwise below, centred on it and kept on screen - never on top
+    /// of it (a card over the pill would hide it, "unhover" it and flicker).
+    /// </summary>
+    public static (double X, double Y) NextTo(RectD anchor, RectD workArea, double width, double height, double gap = 8)
+    {
+        double x = Clamp(anchor.Left + anchor.Width / 2 - width / 2, workArea.Left + gap, workArea.Right - width - gap);
+        double above = anchor.Top - gap - height;
+        return above >= workArea.Top ? (x, above) : (x, anchor.Bottom + gap);
+    }
+
     private static double Clamp(double v, double min, double max) => Math.Max(min, Math.Min(v, max));
 }

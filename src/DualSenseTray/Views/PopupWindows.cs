@@ -48,10 +48,11 @@ public sealed class HoverCardWindow : PopupWindow
         AddExStyle(noActivate: true);
     }
 
-    public void ShowAt(RectD iconRect, HoverText text, TrayIconModel icon, Theme theme)
+    /// <param name="floating">From the floating pill: placed next to it rather than at the taskbar edge.</param>
+    public void ShowAt(RectD iconRect, HoverText text, TrayIconModel icon, Theme theme, bool floating = false)
     {
         _view.Show(text, icon, theme);
-        PopupPositioner.Place(this, _view, iconRect);
+        PopupPositioner.Place(this, _view, iconRect, floating);
     }
 
     public void HideCard() => Hide();
@@ -75,10 +76,10 @@ public sealed class PanelWindow : PopupWindow
     public event Action<AppSettings>? SettingsChanged;
     public event Action? OpenPsAccessoriesRequested;
 
-    public void ShowAt(RectD iconRect, PanelModel model, AppSettings settings, TrayIconModel icon, Theme theme)
+    public void ShowAt(RectD iconRect, PanelModel model, AppSettings settings, TrayIconModel icon, Theme theme, bool floating = false)
     {
         _view.Show(model, settings, icon, theme);
-        PopupPositioner.Place(this, _view, iconRect);
+        PopupPositioner.Place(this, _view, iconRect, floating);
         Activate();
     }
 

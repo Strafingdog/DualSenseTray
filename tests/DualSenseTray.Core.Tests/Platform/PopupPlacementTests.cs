@@ -42,6 +42,20 @@ public class PopupPlacementTests
         Assert.Equal((3392d - 340 - 12, 712d - 210), p);
     }
 
+    private static readonly RectD Work = new(0, 0, 1000, 800);
+
+    [Fact]
+    public void NextTo_GoesAboveTheFloatingPill_NeverOverIt() =>
+        Assert.Equal((415d, 592d), PopupPlacement.NextTo(new RectD(500, 700, 80, 30), Work, 250, 100));
+
+    [Fact]
+    public void NextTo_NoRoomAbove_GoesBelow() =>
+        Assert.Equal((415d, 58d), PopupPlacement.NextTo(new RectD(500, 20, 80, 30), Work, 250, 100));
+
+    [Fact]
+    public void NextTo_StaysOnScreen() =>
+        Assert.Equal((742d, 592d), PopupPlacement.NextTo(new RectD(950, 700, 80, 30), Work, 250, 100));
+
     [Fact]
     public void RectD_RightAndBottom()
     {

@@ -125,8 +125,8 @@ public partial class App : Application
         // The battery on other screens (a full-screen game can cover the main taskbar).
         _otherScreens = new OtherScreens(() => _settings,
             badgeMoved: (x, y) => ApplySettings(_settings with { FloatingBadgeX = x, FloatingBadgeY = y }),
-            hover: anchor => ShowHover(anchor), unhover: HideHover,
-            click: anchor => TogglePanel(anchor), menu: ShowMenu);
+            hover: (anchor, floating) => ShowHover(anchor, floating), unhover: HideHover,
+            click: (anchor, floating) => TogglePanel(anchor, floating), menu: ShowMenu);
         _otherScreens.Refresh(_status, _theme, NotifyIconHost.IconSizePx());
         _otherScreens.Start();
         _monitor.Start();
@@ -208,12 +208,12 @@ public partial class App : Application
     }
 
     /// <param name="anchor">The second-taskbar icon or pill that was hovered; null for the main tray icon.</param>
-    private void ShowHover(RectD? anchor = null)
+    private void ShowHover(RectD? anchor = null, bool floating = false)
     {
         if (PanelVisible) return;
         _hoverFromTray = anchor is null;
         _hoverAnchor = anchor ?? IconRect();
-        Hover.ShowAt(_hoverAnchor, StatusText.Hover(_status), TrayIconModel.From(_status), _theme);
+        Hover.ShowAt(_hoverAnchor, StatusText.Hover(_status), TrayIconModel.From(_status), _theme, floating);
         _hoverGuard.Reset();
         _hoverTimer ??= new System.Windows.Threading.DispatcherTimer(TimeSpan.FromMilliseconds(500),
             System.Windows.Threading.DispatcherPriority.Background, (_, _) => CheckHoverStillWanted(), Dispatcher);
@@ -237,7 +237,7 @@ public partial class App : Application
 
     private void TogglePanel() => TogglePanel(null);
 
-    private void TogglePanel(RectD? anchor)
+    private void TogglePanel(RectD? anchor, bool floating = false)
     {
         HideHover();
         if (PanelVisible)
@@ -245,11 +245,11 @@ public partial class App : Application
             Panel.Hide();
             return;
         }
-        if (PanelToggle.ShouldOpen(DateTimeOffset.Now, _panelOpenedAt, _panelHiddenAt)) OpenPanel(anchor);
+        if (PanelToggle.ShouldOpen(DateTimeOffset.Now, _panelOpenedAt, _panelHiddenAt)) OpenPanel(anchor, floating);
     }
 
-    private void OpenPanel(RectD? anchor = null) =>
-        Panel.ShowAt(anchor ?? IconRect(), PanelModel.From(_status, PsAccessories.IsInstalled), _settings, TrayIconModel.From(_status), _theme);
+    private void OpenPanel(RectD? anchor = null, bool floating = false) =>
+        Panel.ShowAt(anchor ?? IconRect(), PanelModel.From(_status, PsAccessories.IsInstalled), _settings, TrayIconModel.From(_status), _theme, floating);
 
     private void ShowMenu(int x, int y) => ShowMenu(x, y, false);
 

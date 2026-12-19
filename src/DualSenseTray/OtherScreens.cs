@@ -20,7 +20,7 @@ public sealed class OtherScreens : IDisposable
 
     private readonly Func<AppSettings> _settings;
     private readonly Action<double, double> _badgeMoved;
-    private readonly Action<RectD> _hover, _click;
+    private readonly Action<RectD, bool> _hover, _click;
     private readonly Action _unhover;
     private readonly Action<int, int, bool> _menu;
     private readonly List<TaskbarIconWindow> _icons = new();
@@ -33,8 +33,8 @@ public sealed class OtherScreens : IDisposable
     private DateTimeOffset? _warnedAt;
 
     /// <param name="menu">Right-click at (x, y); the bool says whether it came from the floating pill.</param>
-    public OtherScreens(Func<AppSettings> settings, Action<double, double> badgeMoved, Action<RectD> hover, Action unhover,
-        Action<RectD> click, Action<int, int, bool> menu)
+    public OtherScreens(Func<AppSettings> settings, Action<double, double> badgeMoved, Action<RectD, bool> hover, Action unhover,
+        Action<RectD, bool> click, Action<int, int, bool> menu)
     {
         _settings = settings;
         _badgeMoved = badgeMoved;
@@ -148,9 +148,9 @@ public sealed class OtherScreens : IDisposable
 
     private void Wire(ScreenSurfaceWindow w, bool fromBadge)
     {
-        w.HoverOpened += () => _hover(w.PhysicalBounds);
+        w.HoverOpened += () => _hover(w.PhysicalBounds, fromBadge);
         w.HoverClosed += _unhover;
-        w.LeftClicked += () => _click(w.PhysicalBounds);
+        w.LeftClicked += () => _click(w.PhysicalBounds, fromBadge);
         w.ContextMenuRequested += (x, y) => _menu(x, y, fromBadge);
     }
 

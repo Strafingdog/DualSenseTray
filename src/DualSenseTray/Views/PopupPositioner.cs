@@ -17,7 +17,7 @@ internal static class PopupPositioner
     private const uint SWP_NOSIZE = 0x1, SWP_NOZORDER = 0x4, SWP_NOACTIVATE = 0x10;
 
     /// <summary>Shows the window (if hidden) and places it; the content carries a 12 px margin that serves as the gap.</summary>
-    public static void Place(Window window, FrameworkElement content, RectD iconRect)
+    public static void Place(Window window, FrameworkElement content, RectD iconRect, bool floating = false)
     {
         bool wasHidden = !window.IsVisible;
         if (wasHidden)
@@ -37,7 +37,9 @@ internal static class PopupPositioner
         var r = new RECT { Left = (int)iconRect.Left, Top = (int)iconRect.Top, Right = (int)iconRect.Right, Bottom = (int)iconRect.Bottom };
         var info = new MONITORINFO { cbSize = Marshal.SizeOf<MONITORINFO>() };
         GetMonitorInfo(MonitorFromRect(ref r, MONITOR_DEFAULTTONEAREST), ref info);
-        var (x, y) = PopupPlacement.Place(iconRect, ToRect(info.rcWork), ToRect(info.rcMonitor), w, h, gap: 0);
+        var (x, y) = floating
+            ? PopupPlacement.NextTo(iconRect, ToRect(info.rcWork), w, h, gap: 0)   // never on top of the pill
+            : PopupPlacement.Place(iconRect, ToRect(info.rcWork), ToRect(info.rcMonitor), w, h, gap: 0);
         Move(hwnd, x, y);
 
         if (wasHidden) window.Opacity = 1;
