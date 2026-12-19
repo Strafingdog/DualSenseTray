@@ -12,11 +12,12 @@ public partial class PanelView : UserControl
     private static readonly IconPalette HeroPalette = new("#FFFFFF", "#EBFFFFFF", "#FFB020", "#FF6B70", 0.5);
 
     private bool _updating;
+    private AppSettings _shown = new();
 
     public PanelView()
     {
         InitializeComponent();
-        foreach (var s in new[] { WarnSwitch, StartupSwitch, BluetoothSwitch })
+        foreach (var s in new[] { WarnSwitch, StartupSwitch, BluetoothSwitch, SecondTaskbarSwitch, FloatingBadgeSwitch })
         {
             s.Checked += (_, _) => RaiseSettings();
             s.Unchecked += (_, _) => RaiseSettings();
@@ -72,6 +73,9 @@ public partial class PanelView : UserControl
         Footer.Visibility = Visibility.Visible;
 
         _updating = true;
+        _shown = settings;
+        SecondTaskbarSwitch.IsChecked = settings.ShowOnSecondTaskbar;
+        FloatingBadgeSwitch.IsChecked = settings.ShowFloatingBadge;
         WarnSwitch.IsChecked = settings.WarnLowBattery;
         StartupSwitch.IsChecked = settings.StartWithWindows;
         BluetoothSwitch.IsChecked = settings.ReadBatteryOverBluetooth;
@@ -81,11 +85,14 @@ public partial class PanelView : UserControl
     private void RaiseSettings()
     {
         if (_updating) return;
-        SettingsChanged?.Invoke(new AppSettings
+        // Start from the settings last shown, so values with no switch here (the pill's position) are kept.
+        SettingsChanged?.Invoke(_shown with
         {
             WarnLowBattery = WarnSwitch.IsChecked == true,
             StartWithWindows = StartupSwitch.IsChecked == true,
             ReadBatteryOverBluetooth = BluetoothSwitch.IsChecked == true,
+            ShowOnSecondTaskbar = SecondTaskbarSwitch.IsChecked == true,
+            ShowFloatingBadge = FloatingBadgeSwitch.IsChecked == true,
         });
     }
 }

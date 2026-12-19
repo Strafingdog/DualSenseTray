@@ -54,6 +54,32 @@ public class PanelViewTests
     }
 
     [Fact]
+    public void OtherScreensSwitches_ReflectSettings_AndKeepTheBadgePosition()
+    {
+        var (secondOn, floatingOn, raised, hasHeading) = Sta.Run(() =>
+        {
+            var v = new PanelView();
+            var settings = new AppSettings { ShowOnSecondTaskbar = true, ShowFloatingBadge = true, FloatingBadgeX = -1450, FloatingBadgeY = 963 };
+            v.Show(Model, settings, new TrayIconModel(IconKind.Level, 0.7, Severity.Normal), Theme.Dark);
+            AppSettings? got = null;
+            v.SettingsChanged += s => got = s;
+            var second = (System.Windows.Controls.Primitives.ToggleButton)v.FindName("SecondTaskbarSwitch");
+            var floating = (System.Windows.Controls.Primitives.ToggleButton)v.FindName("FloatingBadgeSwitch");
+            bool s1 = second.IsChecked == true, f1 = floating.IsChecked == true;
+            second.IsChecked = false;
+            v.Measure(new Size(double.PositiveInfinity, double.PositiveInfinity));
+            v.Arrange(new Rect(v.DesiredSize));
+            return (s1, f1, got, All<TextBlock>(v).Any(t => t.Text == "Other screens"));
+        });
+        Assert.True(secondOn);
+        Assert.True(floatingOn);
+        Assert.NotNull(raised);
+        Assert.False(raised!.ShowOnSecondTaskbar);
+        Assert.Equal(-1450, raised.FloatingBadgeX);
+        Assert.True(hasHeading);
+    }
+
+    [Fact]
     public void HeaderGlyph_Is92px_LikeTheMockup() =>
         Assert.Equal(92, Sta.Run(() => ((FrameworkElement)new PanelView().FindName("HeroGlyph")).Width));
 
